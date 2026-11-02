@@ -1,0 +1,22 @@
+[project]
+name = "name-that-llm"
+version = "0.1.0"
+description = "Name That LLM: Kaggle Competition"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "ipykernel>=7.4.0",
+    "notebook>=7.6.4",
+    "pip>=26.2.2",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
