@@ -13,6 +13,16 @@ Download the repostory:
 git clone git@github.com:sz3kz/Name-That-LLM.git
 ```
 
+Enter the repository:
+```sh
+cd Name-That-LLM
+```
+or
+```sh
+z Name-That-LLM
+```
+
+
 Initialize `uv`
 ```sh
 uv sync
