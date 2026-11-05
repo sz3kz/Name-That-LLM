@@ -1,4 +1,4 @@
 .direnv
 __pycache__
 .env
-notes
+.hidden
