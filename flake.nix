@@ -27,6 +27,7 @@
             pkgs.stdenv.cc.cc.lib
             pkgs.zlib
           ]}:$LD_LIBRARY_PATH
+          echo "🏷️🤔🔎🤖Kaggle: Name That LLM Competition Environment Loaded!"
         '';
       };
     };

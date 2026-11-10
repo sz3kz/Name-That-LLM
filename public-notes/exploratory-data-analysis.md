@@ -30,3 +30,10 @@
 
 ## Findings
 * Wnioski jakieś
+
+
+moacierz errorów
+Klasyfkiacja hierarchicna
+PREZENTACJA
+zgadaj się z kubusiem
+odnośnie eda'y z nowych danych z kaggle'a
