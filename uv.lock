@@ -269,6 +269,15 @@ wheels = [
 ]
 
 [[package]]
+name = "colorhash"
+version = "3.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/68/cb/73952b4ce45a2949f4cb533fcfed5ebdc046bc4c571629ec7b21dba2b292/colorhash-3.0.0.tar.gz", hash = "sha256:766460b8f48cce1651e6af581f3729aa17eaa1c25590e016bf2a2dcd128e1513", size = 9487, upload-time = "2026-10-22T21:08:57.706Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c1/af/0b111aff813bcc4896e7711991c6d56c8404c8fe082faec9d1eae0d7ca98/colorhash-3.0.0-py3-none-any.whl", hash = "sha256:eed813b687f9d6f2dd4a0f04c982fbca09848f2bfe3ced95f90c3c197f869010", size = 8873, upload-time = "2026-10-22T21:08:56.169Z" },
+]
+
+[[package]]
 name = "comm"
 version = "0.2.3"
 source = { registry = "https://pypi.org/simple" }
@@ -954,6 +963,7 @@ name = "name-that-llm"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "colorhash" },
     { name = "gitpython" },
     { name = "ipykernel" },
     { name = "matplotlib" },
@@ -966,6 +976,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "colorhash", specifier = ">=3.0.0" },
     { name = "gitpython", specifier = ">=3.2.1" },
     { name = "ipykernel", specifier = ">=7.4.0" },
     { name = "matplotlib", specifier = ">=3.11.2" },
