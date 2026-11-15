@@ -197,9 +197,9 @@ class OfficialTrainingDataset(DatasetBase):
         ----------
         path : str | Path | None
             Optional explicit path to ``train.csv``. Defaults to the project's
-            repo-root ``datasets/train.csv``.
+            repo-root ``data/name-that-llm/train.csv``.
         """
-        self.path = Path(path) if path is not None else get_absolute_path("datasets/train.csv")
+        self.path = Path(path) if path is not None else get_absolute_path("data/name-that-llm/train.csv")
         super().__init__()
 
     def _bootstrap(self) -> pandas.DataFrame:
