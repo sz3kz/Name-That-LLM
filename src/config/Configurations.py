@@ -15,6 +15,7 @@ the same official ``id | prompt_id | text | model`` schema).
 
 from exploratory_data_analysis.Datasets import (
     DatasetBase,
+    GptProxyPassagesDataset,
     OfficialTrainingDataset,
     OpenPoolDataset,
     ResponseCorpusDataset,
@@ -36,10 +37,11 @@ class Configurations:
     #   dataset = ResponseCorpusDataset()                            # curated corpus
     #   dataset = ResponseCorpusDataset(view=ResponseCorpusDataset.FULL_VIEW)
     #   dataset = OpenPoolDataset()                                  # external open pool
+    #   dataset = GptProxyPassagesDataset()                          # extra GPT proxy passages
     #
     # Consume it in notebooks/code via configurations.dataset.expose().
     # ------------------------------------------------------------------
-    dataset: DatasetBase = OpenPoolDataset()
+    dataset: DatasetBase = GptProxyPassagesDataset()
 
     # ------------------------------------------------------------------
     # Dataset-agnostic tuning knobs (none of these are dataset paths).

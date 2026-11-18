@@ -414,6 +414,65 @@ class OpenPoolDataset(DatasetBase):
 
 
 # ---------------------------------------------------------------------------
+# Derived 4/4: the extra GPT proxy-passages dataset.
+#
+# Bootstrap: ``ntl_gpt_proxy_passages.csv`` already carries ``label`` (the
+# competition model label), ``prompt_id`` (the source prompt-bank id, `g...`
+# style and stable per prompt) and ``text``. It has no official ``id`` column,
+# so we synthesise a fresh unique 12-char hex id per answer row (like the
+# response-corpus bootstrap) and rename ``label`` -> ``model``.
+# ---------------------------------------------------------------------------
+class GptProxyPassagesDataset(DatasetBase):
+    """Extra GPT proxy-passages, bootstrapped into the official schema.
+
+    Usage
+    -----
+        gpt = GptProxyPassagesDataset()
+        df = gpt.expose()   # id | prompt_id | text | model
+    """
+
+    def __init__(self, *, path: str | Path | None = None) -> None:
+        """Bootstrap the extra GPT proxy-passages dataset.
+
+        Parameters
+        ----------
+        path : str | Path | None
+            Optional explicit path to ``ntl_gpt_proxy_passages.csv``. Defaults
+            to ``data/ntl-gpt-proxy-passages/ntl_gpt_proxy_passages.csv``.
+        """
+        self.path = (
+            Path(path)
+            if path is not None
+            else get_absolute_path("data/ntl-gpt-proxy-passages/ntl_gpt_proxy_passages.csv")
+        )
+        super().__init__()
+
+    def _bootstrap(self) -> pandas.DataFrame:
+        if not self.path.exists():
+            raise FileNotFoundError(
+                f"GPT proxy-passage file not found: {self.path}. "
+                f"Expected the ntl-gpt-proxy-passages dataset under data/."
+            )
+
+        raw = pandas.read_csv(self.path)
+
+        result = pandas.DataFrame(
+            {
+                # Fresh unique answer-row id (official 12-char hex string).
+                OfficialTrainColumns.ID.value: [f"{i:012x}" for i in range(len(raw))],
+                # Stable per-prompt id from the source prompt bank (g... style).
+                OfficialTrainColumns.PROMPT_ID.value: raw["prompt_id"],
+                OfficialTrainColumns.TEXT.value: raw["text"],
+                # The competition label that produced the passage.
+                OfficialTrainColumns.MODEL.value: raw["label"],
+            }
+        )
+
+        # Keep only the official train columns, in the official order.
+        return result[[*[c.value for c in OfficialTrainColumns]]]
+
+
+# ---------------------------------------------------------------------------
 # Convenience factory so callers can pick the dataset by name without
 # importing each class individually.
 # ---------------------------------------------------------------------------
@@ -431,6 +490,7 @@ def load_dataset(name: str, **kwargs) -> DatasetBase:
         "official": OfficialTrainingDataset,
         "response_corpus": ResponseCorpusDataset,
         "open_pool": OpenPoolDataset,
+        "gpt_proxy_passages": GptProxyPassagesDataset,
     }
     if name not in registry:
         choices = ", ".join(sorted(registry))
@@ -443,6 +503,7 @@ __all__ = [
     "OfficialTrainingDataset",
     "ResponseCorpusDataset",
     "OpenPoolDataset",
+    "GptProxyPassagesDataset",
     "OfficialTrainColumns",
     "load_dataset",
 ]

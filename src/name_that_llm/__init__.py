@@ -17,6 +17,9 @@ Downloaders for the datasets bootstrapped in
     * the **external open pool**
           -> ``data/name-that-llm-open-pool/``   (consumed by ``OpenPoolDataset``,
                                                  which reads ``ntl_open_pool.parquet``)
+    * the **extra GPT proxy passages**
+          -> ``data/ntl-gpt-proxy-passages/``   (consumed by ``GptProxyPassagesDataset``,
+                                                 which reads ``ntl_gpt_proxy_passages.csv``)
 
 This module fetches both from Kaggle by spawning the ``kaggle`` CLI **as a
 subprocess** (``subprocess.run([... , "kaggle", ...])``) and then decompressing
@@ -29,6 +32,7 @@ Kaggle subcommands wrapped here
     kaggle competitions download -c name-that-llm
     kaggle datasets download olegzholobov/name-that-llm-response-corpus
     kaggle datasets download crtproduction/name-that-llm-open-pool
+    kaggle datasets download kaplinskiy/ntl-gpt-proxy-passages
 
 Requirements
 ------------
@@ -102,6 +106,13 @@ OPEN_POOL_DIR_NAME = "name-that-llm-open-pool"
 OPEN_POOL_KAGGLE_ARGS = ("datasets", "download", OPEN_POOL_DATASET)
 OPEN_POOL_EXPECTED_FILES = ("ntl_open_pool.parquet",)
 
+#: Extra GPT proxy-passage archives -> data/ntl-gpt-proxy-passages/
+#: (GptProxyPassagesDataset reads ntl_gpt_proxy_passages.csv).
+GPT_PROXY_PASSAGES_DATASET = "kaplinskiy/ntl-gpt-proxy-passages"
+GPT_PROXY_PASSAGES_DIR_NAME = "ntl-gpt-proxy-passages"
+GPT_PROXY_PASSAGES_KAGGLE_ARGS = ("datasets", "download", GPT_PROXY_PASSAGES_DATASET)
+GPT_PROXY_PASSAGES_EXPECTED_FILES = ("ntl_gpt_proxy_passages.csv",)
+
 
 def _data_dir() -> Path:
     """Repo-root ``data/`` directory (same resolution Datasets.py uses)."""
@@ -141,12 +152,24 @@ def open_pool_source(*, data_dir: Path | None = None) -> KaggleSource:
     )
 
 
+def gpt_proxy_passages_source(*, data_dir: Path | None = None) -> KaggleSource:
+    """The extra GPT proxy-passages download source."""
+    base = data_dir if data_dir is not None else _data_dir()
+    return KaggleSource(
+        name="gpt_proxy_passages",
+        kaggle_args=GPT_PROXY_PASSAGES_KAGGLE_ARGS,
+        target_dir=base / GPT_PROXY_PASSAGES_DIR_NAME,
+        expected_files=GPT_PROXY_PASSAGES_EXPECTED_FILES,
+    )
+
+
 def all_sources(*, data_dir: Path | None = None) -> tuple[KaggleSource, ...]:
     """All datasets bootstrapped by ``Datasets.py``, in stable order."""
     return (
         official_source(data_dir=data_dir),
         response_corpus_source(data_dir=data_dir),
         open_pool_source(data_dir=data_dir),
+        gpt_proxy_passages_source(data_dir=data_dir),
     )
 
 
@@ -322,6 +345,11 @@ def download_open_pool(*, data_dir: Path | None = None, **kwargs) -> Path:
     return download(open_pool_source(data_dir=data_dir), **kwargs)
 
 
+def download_gpt_proxy_passages(*, data_dir: Path | None = None, **kwargs) -> Path:
+    """Download + decompress the extra GPT proxy-passages dataset."""
+    return download(gpt_proxy_passages_source(data_dir=data_dir), **kwargs)
+
+
 def download_all(*, data_dir: Path | None = None, **kwargs) -> dict[str, Path]:
     """Download every dataset ``Datasets.py`` bootstraps.
 
@@ -365,6 +393,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Download the crtproduction name-that-llm-open-pool dataset.",
     )
     group.add_argument(
+        "--gpt-proxy-passages",
+        action="store_true",
+        help="Download the kaplinskiy ntl-gpt-proxy-passages dataset.",
+    )
+    group.add_argument(
         "--all",
         action="store_true",
         default=True,
@@ -390,6 +423,8 @@ def main(argv: list[str] | None = None) -> int:
         download_response_corpus(**kwargs)
     elif args.open_pool:
         download_open_pool(**kwargs)
+    elif args.gpt_proxy_passages:
+        download_gpt_proxy_passages(**kwargs)
     else:
         download_all(**kwargs)
     return 0
@@ -405,11 +440,13 @@ __all__ = [
     "official_source",
     "response_corpus_source",
     "open_pool_source",
+    "gpt_proxy_passages_source",
     "all_sources",
     "download",
     "download_official",
     "download_response_corpus",
     "download_open_pool",
+    "download_gpt_proxy_passages",
     "download_all",
     "main",
 ]
