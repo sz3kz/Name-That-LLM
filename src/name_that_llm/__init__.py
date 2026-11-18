@@ -137,6 +137,13 @@ EXTENDED_NAME_THAT_LLM_DIR_NAME = "name-that-llm-extended"
 EXTENDED_NAME_THAT_LLM_KAGGLE_ARGS = ("datasets", "download", EXTENDED_NAME_THAT_LLM_DATASET)
 EXTENDED_NAME_THAT_LLM_EXPECTED_FILES = ("passages_clean.csv",)
 
+#: Prvsiyan own-prompt generations archives -> data/ntl-own-prompt-generations-v1/
+#: (NtlOwnPromptGenerationsDataset reads generated_v1.csv).
+NTL_OWN_PROMPT_GENERATIONS_DATASET = "prvsiyan/ntl-own-prompt-generations-v1"
+NTL_OWN_PROMPT_GENERATIONS_DIR_NAME = "ntl-own-prompt-generations-v1"
+NTL_OWN_PROMPT_GENERATIONS_KAGGLE_ARGS = ("datasets", "download", NTL_OWN_PROMPT_GENERATIONS_DATASET)
+NTL_OWN_PROMPT_GENERATIONS_EXPECTED_FILES = ("generated_v1.csv",)
+
 
 def _data_dir() -> Path:
     """Repo-root ``data/`` directory (same resolution Datasets.py uses)."""
@@ -209,6 +216,17 @@ def extended_name_that_llm_source(*, data_dir: Path | None = None) -> KaggleSour
     )
 
 
+def ntl_own_prompt_generations_source(*, data_dir: Path | None = None) -> KaggleSource:
+    """The prvsiyan own-prompt-generations (v1) download source."""
+    base = data_dir if data_dir is not None else _data_dir()
+    return KaggleSource(
+        name="ntl_own_prompt_generations",
+        kaggle_args=NTL_OWN_PROMPT_GENERATIONS_KAGGLE_ARGS,
+        target_dir=base / NTL_OWN_PROMPT_GENERATIONS_DIR_NAME,
+        expected_files=NTL_OWN_PROMPT_GENERATIONS_EXPECTED_FILES,
+    )
+
+
 def all_sources(*, data_dir: Path | None = None) -> tuple[KaggleSource, ...]:
     """All datasets bootstrapped by ``Datasets.py``, in stable order."""
     return (
@@ -218,6 +236,7 @@ def all_sources(*, data_dir: Path | None = None) -> tuple[KaggleSource, ...]:
         gpt_proxy_passages_source(data_dir=data_dir),
         ntl_extra_api_passages_source(data_dir=data_dir),
         extended_name_that_llm_source(data_dir=data_dir),
+        ntl_own_prompt_generations_source(data_dir=data_dir),
     )
 
 
@@ -408,6 +427,11 @@ def download_extended_name_that_llm(*, data_dir: Path | None = None, **kwargs) -
     return download(extended_name_that_llm_source(data_dir=data_dir), **kwargs)
 
 
+def download_ntl_own_prompt_generations(*, data_dir: Path | None = None, **kwargs) -> Path:
+    """Download + decompress the prvsiyan own-prompt-generations (v1) dataset."""
+    return download(ntl_own_prompt_generations_source(data_dir=data_dir), **kwargs)
+
+
 def download_all(*, data_dir: Path | None = None, **kwargs) -> dict[str, Path]:
     """Download every dataset ``Datasets.py`` bootstraps.
 
@@ -466,6 +490,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Download the prvsiyan extended-name-that-llm dataset.",
     )
     group.add_argument(
+        "--ntl-own-prompt-generations",
+        action="store_true",
+        help="Download the prvsiyan ntl-own-prompt-generations-v1 dataset.",
+    )
+    group.add_argument(
         "--all",
         action="store_true",
         default=True,
@@ -497,6 +526,8 @@ def main(argv: list[str] | None = None) -> int:
         download_ntl_extra_api_passages(**kwargs)
     elif args.extended_name_that_llm:
         download_extended_name_that_llm(**kwargs)
+    elif args.ntl_own_prompt_generations:
+        download_ntl_own_prompt_generations(**kwargs)
     else:
         download_all(**kwargs)
     return 0
@@ -515,6 +546,7 @@ __all__ = [
     "gpt_proxy_passages_source",
     "ntl_extra_api_passages_source",
     "extended_name_that_llm_source",
+    "ntl_own_prompt_generations_source",
     "all_sources",
     "download",
     "download_official",
@@ -523,6 +555,7 @@ __all__ = [
     "download_gpt_proxy_passages",
     "download_ntl_extra_api_passages",
     "download_extended_name_that_llm",
+    "download_ntl_own_prompt_generations",
     "download_all",
     "main",
 ]

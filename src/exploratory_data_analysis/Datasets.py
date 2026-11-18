@@ -568,6 +568,71 @@ class ExtendedNameThatLlmDataset(DatasetBase):
 
 
 # ---------------------------------------------------------------------------
+# Derived 7/7: the prvsiyan own-prompt-generations dataset (v1).
+#
+# Bootstrap: the dataset ships ``generated_v1.csv`` (or the equivalent
+# ``generated_v1.parquet``) with per-row ``gen_id``, ``prompt_id``, ``label``
+# and ``text``. We map ``gen_id`` -> ``id`` and ``label`` -> ``model`` to
+# produce the official ``id | prompt_id | text | model`` schema, then drop any
+# stray row missing a core field.
+# ---------------------------------------------------------------------------
+class NtlOwnPromptGenerationsDataset(DatasetBase):
+    """The prvsiyan own-prompt-generations (v1) dataset, in the official schema.
+
+    Usage
+    -----
+        own = NtlOwnPromptGenerationsDataset()
+        df = own.expose()   # id | prompt_id | text | model
+    """
+
+    #: Candidate generated-passages files, in priority order.
+    _CANDIDATES = ("generated_v1.csv", "generated_v1.parquet")
+
+    def __init__(self, *, path: str | Path | None = None) -> None:
+        """Bootstrap the own-prompt-generations dataset.
+
+        Parameters
+        ----------
+        path : str | Path | None
+            Optional explicit path to a generated-passages file (CSV or parquet).
+            Defaults to the first available file under
+            ``data/ntl-own-prompt-generations-v1/`` (``generated_v1.csv`` preferred).
+        """
+        if path is not None:
+            self.path = Path(path)
+        else:
+            base = get_absolute_path("data/ntl-own-prompt-generations-v1")
+            self.path = next(
+                (base / name for name in self._CANDIDATES if (base / name).exists()),
+                None,
+            )
+        super().__init__()
+
+    def _bootstrap(self) -> pandas.DataFrame:
+        if self.path is None or not self.path.exists():
+            raise FileNotFoundError(
+                f"Own-prompt-generations file not found: {self.path}. "
+                f"Expected a generated_v1 file under data/ntl-own-prompt-generations-v1/."
+            )
+
+        if self.path.suffix == ".parquet":
+            raw = pandas.read_parquet(self.path)
+        else:
+            raw = pandas.read_csv(self.path)
+
+        result = pandas.DataFrame(
+            {
+                OfficialTrainColumns.ID.value: raw["gen_id"],
+                OfficialTrainColumns.PROMPT_ID.value: raw["prompt_id"],
+                OfficialTrainColumns.TEXT.value: raw["text"],
+                OfficialTrainColumns.MODEL.value: raw["label"],
+            }
+        )
+        cols = [c.value for c in OfficialTrainColumns]
+        return result[cols].dropna(subset=cols).reset_index(drop=True)
+
+
+# ---------------------------------------------------------------------------
 # Convenience factory so callers can pick the dataset by name without
 # importing each class individually.
 # ---------------------------------------------------------------------------
@@ -588,6 +653,7 @@ def load_dataset(name: str, **kwargs) -> DatasetBase:
         "gpt_proxy_passages": GptProxyPassagesDataset,
         "ntl_extra_api_passages": NtlExtraApiPassagesDataset,
         "extended_name_that_llm": ExtendedNameThatLlmDataset,
+        "ntl_own_prompt_generations": NtlOwnPromptGenerationsDataset,
     }
     if name not in registry:
         choices = ", ".join(sorted(registry))
@@ -603,6 +669,7 @@ __all__ = [
     "GptProxyPassagesDataset",
     "NtlExtraApiPassagesDataset",
     "ExtendedNameThatLlmDataset",
+    "NtlOwnPromptGenerationsDataset",
     "OfficialTrainColumns",
     "load_dataset",
 ]

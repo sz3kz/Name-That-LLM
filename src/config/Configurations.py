@@ -13,7 +13,11 @@ dataset is active. To switch the active dataset you edit exactly one line here
 the same official ``id | prompt_id | text | model`` schema).
 """
 
-from exploratory_data_analysis.Datasets import DatasetBase, ExtendedNameThatLlmDataset
+from exploratory_data_analysis.Datasets import (
+    DatasetBase,
+    ExtendedNameThatLlmDataset,
+    NtlOwnPromptGenerationsDataset,
+)
 
 
 class TrainingConfigurations:
@@ -34,10 +38,11 @@ class Configurations:
     #   dataset = GptProxyPassagesDataset()                          # extra GPT proxy passages
     #   dataset = NtlExtraApiPassagesDataset()                       # extra API passages (Claude)
     #   dataset = ExtendedNameThatLlmDataset()                       # extended Name-That-LLM
+    #   dataset = NtlOwnPromptGenerationsDataset()                   # prvsiyan own-prompt gens (v1)
     #
     # Consume it in notebooks/code via configurations.dataset.expose().
     # ------------------------------------------------------------------
-    dataset: DatasetBase = ExtendedNameThatLlmDataset()
+    dataset: DatasetBase = NtlOwnPromptGenerationsDataset()
 
     # ------------------------------------------------------------------
     # Dataset-agnostic tuning knobs (none of these are dataset paths).
