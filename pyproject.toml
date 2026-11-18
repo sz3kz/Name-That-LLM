@@ -13,8 +13,12 @@ dependencies = [
     "pandas>=3.1.0",
     "pandas-stubs>=3.1.0.261029",
     "pip>=26.2.2",
+    "pyarrow>=26.0.1",
     "scikit-learn>=1.9.1",
 ]
+
+[project.scripts]
+name-that-llm = "name_that_llm:main"
 
 [build-system]
 requires = ["uv_build>=0.11.0,<0.13.0"]

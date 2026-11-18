@@ -1,2 +1,378 @@
-def main():
-    print("This is a dummy - should not be ran")
+"""
+name_that_llm.__init__
+======================
+
+Downloaders for the datasets bootstrapped in
+``exploratory_data_analysis.Datasets``.
+
+``Datasets.py`` bootstraps two raw sources, both resolved against the repo-root
+``data/`` directory (via ``config.get_absolute_path``):
+
+    * the **official** Name-That-LLM competition files
+          -> ``data/name-that-llm/``            (consumed by ``OfficialTrainingDataset``,
+                                                 which reads ``train.csv``)
+    * the **external response corpus**
+          -> ``data/name-that-llm-response-corpus/``   (consumed by ``ResponseCorpusDataset``,
+                                                 which reads the ``*_wide.parquet`` views)
+
+This module fetches both from Kaggle by spawning the ``kaggle`` CLI **as a
+subprocess** (``subprocess.run([... , "kaggle", ...])``) and then decompressing
+(``zipfile``) the returned archives into the exact locations ``Datasets.py``
+expects. After a successful ``download_all()`` a notebook can go straight to
+``Configurations().dataset.expose()`` with no further moving of files.
+
+Kaggle subcommands wrapped here
+-------------------------------
+    kaggle competitions download -c name-that-llm
+    kaggle datasets download olegzholobov/name-that-llm-response-corpus
+
+Requirements
+------------
+* The ``kaggle`` executable must be on ``PATH`` (``pip install kaggle``).
+* The CLI must be authenticated. It honours ``KAGGLE_USERNAME``/``KAGGLE_KEY``
+  environment variables *or* ``~/.kaggle/kaggle.json``. The subprocess inherits
+  the parent environment, so running under ``direnv`` (which loads ``.env``)
+  is enough.
+
+Subprocess failures and broken archives surface as :class:`KaggleError` so the
+caller never has to guess whether the download actually succeeded.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+
+from config.get_absolute_path import get_absolute_path
+
+# ---------------------------------------------------------------------------
+# The ``kaggle`` CLI.
+# ---------------------------------------------------------------------------
+KAGGLE_COMMAND = "kaggle"
+
+
+class KaggleError(RuntimeError):
+    """Raised when the ``kaggle`` subprocess or the decompression step fails."""
+
+
+# ---------------------------------------------------------------------------
+# Source definitions: the exact Kaggle command AND where its archive must land.
+# Keeping these as small dataclasses makes it trivial to register more datasets
+# later (e.g. the open-pool / proxy-passage sources from ``to-do.txt``).
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class KaggleSource:
+    """One Kaggle download: the CLI args plus where the archive must live."""
+
+    name: str
+    kaggle_args: tuple[str, ...]
+    target_dir: Path
+    #: Files that must exist in ``target_dir`` after decompression. This is the
+    #: contract that guarantees ``Datasets.py`` can pick the data back up.
+    expected_files: tuple[str, ...] = ()
+
+
+#: Official competition archives -> data/name-that-llm/ (OfficialTrainingDataset).
+OFFICIAL_COMPETITION = "name-that-llm"
+OFFICIAL_DIR_NAME = "name-that-llm"
+OFFICIAL_KAGGLE_ARGS = ("competitions", "download", "-c", OFFICIAL_COMPETITION)
+OFFICIAL_EXPECTED_FILES = ("train.csv", "test.csv")
+
+#: External response-corpus archives -> data/name-that-llm-response-corpus/
+#: (ResponseCorpusDataset reads the *_wide.parquet views).
+RESPONSE_CORPUS_DATASET = "olegzholobov/name-that-llm-response-corpus"
+RESPONSE_CORPUS_DIR_NAME = "name-that-llm-response-corpus"
+RESPONSE_CORPUS_KAGGLE_ARGS = ("datasets", "download", RESPONSE_CORPUS_DATASET)
+RESPONSE_CORPUS_EXPECTED_FILES = (
+    "external_short_wide.parquet",
+    "external_all_wide.parquet",
+)
+
+
+def _data_dir() -> Path:
+    """Repo-root ``data/`` directory (same resolution Datasets.py uses)."""
+    return get_absolute_path("data")
+
+
+def official_source(*, data_dir: Path | None = None) -> KaggleSource:
+    """The official competition download source."""
+    base = data_dir if data_dir is not None else _data_dir()
+    return KaggleSource(
+        name="official",
+        kaggle_args=OFFICIAL_KAGGLE_ARGS,
+        target_dir=base / OFFICIAL_DIR_NAME,
+        expected_files=OFFICIAL_EXPECTED_FILES,
+    )
+
+
+def response_corpus_source(*, data_dir: Path | None = None) -> KaggleSource:
+    """The external response-corpus download source."""
+    base = data_dir if data_dir is not None else _data_dir()
+    return KaggleSource(
+        name="response_corpus",
+        kaggle_args=RESPONSE_CORPUS_KAGGLE_ARGS,
+        target_dir=base / RESPONSE_CORPUS_DIR_NAME,
+        expected_files=RESPONSE_CORPUS_EXPECTED_FILES,
+    )
+
+
+def all_sources(*, data_dir: Path | None = None) -> tuple[KaggleSource, ...]:
+    """All datasets bootstrapped by ``Datasets.py``, in stable order."""
+    return (
+        official_source(data_dir=data_dir),
+        response_corpus_source(data_dir=data_dir),
+    )
+
+
+# ---------------------------------------------------------------------------
+# The subprocess layer: run the kaggle CLI.
+# ---------------------------------------------------------------------------
+def _run_kaggle(
+    *args: str, cwd: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Spawn ``kaggle <args>`` as a subprocess.
+
+    The stdout/stderr are captured so a clean one-line error can be raised on
+    failure instead of scattering CLI noise across the notebook.
+    """
+    command = [KAGGLE_COMMAND, *args]
+    try:
+        return subprocess.run(
+            command, cwd=cwd, capture_output=True, text=True, check=False
+        )
+    except FileNotFoundError as exc:
+        raise KaggleError(
+            f"'{KAGGLE_COMMAND}' was not found on PATH. "
+            "Install it with 'pip install kaggle' and ensure it is on PATH."
+        ) from exc
+
+
+def _newest_zip_in(target_dir: Path, before: set[Path]) -> Path | None:
+    """Return the most recently created ``*.zip`` not present before the run."""
+    candidates = [
+        p for p in target_dir.glob("*.zip")
+        if p not in before and p.is_file()
+    ]
+    if not candidates:
+        return None
+    return max(candidates, key=lambda p: p.stat().st_mtime)
+
+
+# ---------------------------------------------------------------------------
+# Decompression.
+# ---------------------------------------------------------------------------
+def _extract_archive(archive: Path, source: KaggleSource) -> None:
+    """Decompress ``archive`` into ``source.target_dir``.
+
+    Extraction happens in a throwaway staging dir first, then the contents are
+    moved into place. If the archive wraps everything in a single top-level
+    folder (some Kaggle exports do), that folder is flattened away so the files
+    land directly in ``target_dir`` -- exactly where ``Datasets.py`` looks.
+    """
+    target_dir = source.target_dir
+    staging = target_dir.parent / f".{target_dir.name}.staging"
+    if staging.exists():
+        shutil.rmtree(staging)
+
+    try:
+        staging.mkdir(parents=True)
+        with zipfile.ZipFile(archive) as zf:
+            zf.extractall(staging)
+
+        entries = list(staging.iterdir())
+        root = entries[0] if len(entries) == 1 and entries[0].is_dir() else staging
+
+        target_dir.mkdir(parents=True, exist_ok=True)
+        for item in root.iterdir():
+            dest = target_dir / item.name
+            if dest.exists() or dest.is_symlink():
+                if dest.is_dir() and not dest.is_symlink():
+                    shutil.rmtree(dest)
+                else:
+                    dest.unlink()
+            shutil.move(str(item), str(dest))
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def _verify(source: KaggleSource) -> None:
+    """Fail loudly if the downloaded data does not satisfy Datasets.py's needs."""
+    missing = [
+        name for name in source.expected_files
+        if not (source.target_dir / name).exists()
+    ]
+    if missing:
+        listing = sorted(p.name for p in source.target_dir.iterdir())
+        raise KaggleError(
+            f"[{source.name}] download produced no expected files {missing}. "
+            f"Directory {source.target_dir} contains: {listing}"
+        )
+
+
+# ---------------------------------------------------------------------------
+# Public download API.
+# ---------------------------------------------------------------------------
+def download(
+    source: KaggleSource, *, overwrite: bool = False, remove_archive: bool = True
+) -> Path:
+    """Download and decompress one ``KaggleSource`` into its target directory.
+
+    Parameters
+    ----------
+    source : KaggleSource
+        The dataset to fetch (see ``official_source`` / ``response_corpus_source``).
+    overwrite : bool
+        If ``False`` (default) and every ``expected_files`` already exists, the
+        download is skipped. Pass ``True`` to re-fetch and replace.
+    remove_archive : bool
+        Whether to delete the intermediate ``.zip`` after extraction (default
+        ``True`` keeps the target directory clean for ``Datasets.py``).
+
+    Returns
+    -------
+    Path
+        The target directory now holding the decompressed data.
+    """
+    target_dir = source.target_dir
+
+    # Idempotency: if the data Datasets.py needs is already in place, do nothing.
+    if not overwrite and target_dir.exists():
+        have = [
+            name for name in source.expected_files
+            if (target_dir / name).exists()
+        ]
+        if len(have) == len(source.expected_files):
+            print(
+                f"[{source.name}] already present at {target_dir}; skipping "
+                "(pass overwrite=True to re-download)."
+            )
+            return target_dir
+
+    archive = _download_archive(source)
+    try:
+        _extract_archive(archive, source)
+    finally:
+        if remove_archive:
+            archive.unlink(missing_ok=True)
+    _verify(source)
+    print(f"[{source.name}] -> {target_dir}")
+    return target_dir
+
+
+def _download_archive(source: KaggleSource) -> Path:
+    """Run the kaggle subprocess for ``source`` and return the downloaded zip."""
+    target_dir = source.target_dir
+    target_dir.mkdir(parents=True, exist_ok=True)
+    before = {p for p in target_dir.glob("*.zip")}
+
+    proc = _run_kaggle(*source.kaggle_args, cwd=target_dir)
+    if proc.returncode != 0:
+        raise KaggleError(
+            f"[{source.name}] '{KAGGLE_COMMAND}' failed (rc={proc.returncode}).\n"
+            f"stdout: {proc.stdout.strip()}\nstderr: {proc.stderr.strip()}"
+        )
+
+    archive = _newest_zip_in(target_dir, before)
+    if archive is None:
+        raise KaggleError(
+            f"[{source.name}] '{KAGGLE_COMMAND}' exited 0 but produced no .zip "
+            f"in {target_dir}."
+        )
+    return archive
+
+
+def download_official(*, data_dir: Path | None = None, **kwargs) -> Path:
+    """Download + decompress the official Name-That-LLM competition data."""
+    return download(official_source(data_dir=data_dir), **kwargs)
+
+
+def download_response_corpus(*, data_dir: Path | None = None, **kwargs) -> Path:
+    """Download + decompress the external response-corpus dataset."""
+    return download(response_corpus_source(data_dir=data_dir), **kwargs)
+
+
+def download_all(*, data_dir: Path | None = None, **kwargs) -> dict[str, Path]:
+    """Download every dataset ``Datasets.py`` bootstraps.
+
+    Returns
+    -------
+    dict[str, Path]
+        Mapping of dataset name -> decompressed target directory, ready for
+        ``OfficialTrainingDataset`` / ``ResponseCorpusDataset``.
+    """
+    results: dict[str, Path] = {}
+    for source in all_sources(data_dir=data_dir):
+        results[source.name] = download(source, **kwargs)
+    return results
+
+
+# ---------------------------------------------------------------------------
+# CLI entrypoint: ``python -m name_that_llm``
+# ---------------------------------------------------------------------------
+def main(argv: list[str] | None = None) -> int:
+    """Command-line wrapper around the downloaders."""
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        prog="name_that_llm",
+        description="Download the Kaggle datasets used by Datasets.py.",
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--official",
+        action="store_true",
+        help="Download the official name-that-llm competition data.",
+    )
+    group.add_argument(
+        "--response-corpus",
+        action="store_true",
+        help="Download the olegzholobov response-corpus dataset.",
+    )
+    group.add_argument(
+        "--all",
+        action="store_true",
+        default=True,
+        help="Download every dataset Datasets.py bootstraps (default).",
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Re-download even if the expected files already exist.",
+    )
+    parser.add_argument(
+        "--keep-archive",
+        action="store_true",
+        help="Keep the downloaded .zip after decompression.",
+    )
+    args = parser.parse_args(argv)
+
+    kwargs = {"overwrite": args.overwrite, "remove_archive": not args.keep_archive}
+
+    if args.official:
+        download_official(**kwargs)
+    elif args.response_corpus:
+        download_response_corpus(**kwargs)
+    else:
+        download_all(**kwargs)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
+
+__all__ = [
+    "KaggleError",
+    "KaggleSource",
+    "official_source",
+    "response_corpus_source",
+    "all_sources",
+    "download",
+    "download_official",
+    "download_response_corpus",
+    "download_all",
+    "main",
+]

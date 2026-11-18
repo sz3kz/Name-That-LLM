@@ -13,6 +13,7 @@
           python313
           uv
           basedpyright
+          kaggle
         ];
 
         env = {
@@ -27,6 +28,13 @@
             pkgs.stdenv.cc.cc.lib
             pkgs.zlib
           ]}:$LD_LIBRARY_PATH
+
+          # The `kaggle` package below is a Nix python3.14 app whose PYTHONPATH
+          # propagates into this dev shell and shadows the .venv's Python 3.13
+          # packages. Jupyter kernels that inherit it fail to start with
+          # "No module named 'rpds.rpds'" (the 3.14 .so can't load under 3.13).
+          # The .venv is self-contained, so drop the leaked PYTHONPATH here.
+          unset PYTHONPATH 2>/dev/null || true
           echo "🏷️🤔🔎🤖Kaggle: Name That LLM Competition Environment Loaded!"
         '';
       };
