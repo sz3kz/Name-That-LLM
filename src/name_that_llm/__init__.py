@@ -14,6 +14,9 @@ Downloaders for the datasets bootstrapped in
     * the **external response corpus**
           -> ``data/name-that-llm-response-corpus/``   (consumed by ``ResponseCorpusDataset``,
                                                  which reads the ``*_wide.parquet`` views)
+    * the **external open pool**
+          -> ``data/name-that-llm-open-pool/``   (consumed by ``OpenPoolDataset``,
+                                                 which reads ``ntl_open_pool.parquet``)
 
 This module fetches both from Kaggle by spawning the ``kaggle`` CLI **as a
 subprocess** (``subprocess.run([... , "kaggle", ...])``) and then decompressing
@@ -25,6 +28,7 @@ Kaggle subcommands wrapped here
 -------------------------------
     kaggle competitions download -c name-that-llm
     kaggle datasets download olegzholobov/name-that-llm-response-corpus
+    kaggle datasets download crtproduction/name-that-llm-open-pool
 
 Requirements
 ------------
@@ -91,6 +95,13 @@ RESPONSE_CORPUS_EXPECTED_FILES = (
     "external_all_wide.parquet",
 )
 
+#: External open-pool archives -> data/name-that-llm-open-pool/
+#: (OpenPoolDataset reads ntl_open_pool.parquet).
+OPEN_POOL_DATASET = "crtproduction/name-that-llm-open-pool"
+OPEN_POOL_DIR_NAME = "name-that-llm-open-pool"
+OPEN_POOL_KAGGLE_ARGS = ("datasets", "download", OPEN_POOL_DATASET)
+OPEN_POOL_EXPECTED_FILES = ("ntl_open_pool.parquet",)
+
 
 def _data_dir() -> Path:
     """Repo-root ``data/`` directory (same resolution Datasets.py uses)."""
@@ -119,11 +130,23 @@ def response_corpus_source(*, data_dir: Path | None = None) -> KaggleSource:
     )
 
 
+def open_pool_source(*, data_dir: Path | None = None) -> KaggleSource:
+    """The external open-pool download source."""
+    base = data_dir if data_dir is not None else _data_dir()
+    return KaggleSource(
+        name="open_pool",
+        kaggle_args=OPEN_POOL_KAGGLE_ARGS,
+        target_dir=base / OPEN_POOL_DIR_NAME,
+        expected_files=OPEN_POOL_EXPECTED_FILES,
+    )
+
+
 def all_sources(*, data_dir: Path | None = None) -> tuple[KaggleSource, ...]:
     """All datasets bootstrapped by ``Datasets.py``, in stable order."""
     return (
         official_source(data_dir=data_dir),
         response_corpus_source(data_dir=data_dir),
+        open_pool_source(data_dir=data_dir),
     )
 
 
@@ -294,6 +317,11 @@ def download_response_corpus(*, data_dir: Path | None = None, **kwargs) -> Path:
     return download(response_corpus_source(data_dir=data_dir), **kwargs)
 
 
+def download_open_pool(*, data_dir: Path | None = None, **kwargs) -> Path:
+    """Download + decompress the external open-pool dataset."""
+    return download(open_pool_source(data_dir=data_dir), **kwargs)
+
+
 def download_all(*, data_dir: Path | None = None, **kwargs) -> dict[str, Path]:
     """Download every dataset ``Datasets.py`` bootstraps.
 
@@ -332,6 +360,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Download the olegzholobov response-corpus dataset.",
     )
     group.add_argument(
+        "--open-pool",
+        action="store_true",
+        help="Download the crtproduction name-that-llm-open-pool dataset.",
+    )
+    group.add_argument(
         "--all",
         action="store_true",
         default=True,
@@ -355,6 +388,8 @@ def main(argv: list[str] | None = None) -> int:
         download_official(**kwargs)
     elif args.response_corpus:
         download_response_corpus(**kwargs)
+    elif args.open_pool:
+        download_open_pool(**kwargs)
     else:
         download_all(**kwargs)
     return 0
@@ -369,10 +404,12 @@ __all__ = [
     "KaggleSource",
     "official_source",
     "response_corpus_source",
+    "open_pool_source",
     "all_sources",
     "download",
     "download_official",
     "download_response_corpus",
+    "download_open_pool",
     "download_all",
     "main",
 ]

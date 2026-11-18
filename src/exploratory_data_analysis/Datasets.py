@@ -350,6 +350,70 @@ class ResponseCorpusDataset(DatasetBase):
 
 
 # ---------------------------------------------------------------------------
+# Derived 3/3: the external open-pool dataset.
+#
+# Bootstrap is near-trivial: the pool's ``ntl_open_pool.parquet`` already
+# carries the official ``id``, ``text`` and ``model`` columns plus a canonical
+# ``prompt_canon`` id that is already in the official ``p...`` style, so we only
+# rename that column and select the official schema (exactly like the official
+# training set, but from the parquet rather than train.csv). ``expose()`` then
+# validates the schema as usual.
+# ---------------------------------------------------------------------------
+class OpenPoolDataset(DatasetBase):
+    """The external open-pool corpus, bootstrapped into the official schema.
+
+    Usage
+    -----
+        pool = OpenPoolDataset()
+        df = pool.expose()   # id | prompt_id | text | model
+    """
+
+    #: Column carrying the canonical (official ``p...``) prompt id in the raw pool.
+    _PROMPT_CANON_VAR = "prompt_canon"
+
+    def __init__(self, *, path: str | Path | None = None) -> None:
+        """Bootstrap the open-pool dataset.
+
+        Parameters
+        ----------
+        path : str | Path | None
+            Optional explicit path to ``ntl_open_pool.parquet``. Defaults to
+            the repo-root ``data/name-that-llm-open-pool/ntl_open_pool.parquet``.
+        """
+        self.path = (
+            Path(path)
+            if path is not None
+            else get_absolute_path("data/name-that-llm-open-pool/ntl_open_pool.parquet")
+        )
+        super().__init__()
+
+    def _bootstrap(self) -> pandas.DataFrame:
+        if not self.path.exists():
+            raise FileNotFoundError(
+                f"Open-pool file not found: {self.path}. "
+                f"Expected the open-pool dataset under data/."
+            )
+
+        pool = pandas.read_parquet(
+            self.path,
+            columns=[
+                OfficialTrainColumns.ID.value,
+                OfficialTrainColumns.TEXT.value,
+                OfficialTrainColumns.MODEL.value,
+                self._PROMPT_CANON_VAR,
+            ],
+        )
+
+        # Rename the canonical prompt id into the official `prompt_id` column.
+        result = pool.rename(
+            columns={self._PROMPT_CANON_VAR: OfficialTrainColumns.PROMPT_ID.value}
+        )
+
+        # Keep only the official train columns, in the official order.
+        return result[[*[c.value for c in OfficialTrainColumns]]]
+
+
+# ---------------------------------------------------------------------------
 # Convenience factory so callers can pick the dataset by name without
 # importing each class individually.
 # ---------------------------------------------------------------------------
@@ -366,6 +430,7 @@ def load_dataset(name: str, **kwargs) -> DatasetBase:
     registry = {
         "official": OfficialTrainingDataset,
         "response_corpus": ResponseCorpusDataset,
+        "open_pool": OpenPoolDataset,
     }
     if name not in registry:
         choices = ", ".join(sorted(registry))
@@ -377,6 +442,7 @@ __all__ = [
     "DatasetBase",
     "OfficialTrainingDataset",
     "ResponseCorpusDataset",
+    "OpenPoolDataset",
     "OfficialTrainColumns",
     "load_dataset",
 ]
