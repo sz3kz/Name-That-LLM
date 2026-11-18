@@ -473,6 +473,51 @@ class GptProxyPassagesDataset(DatasetBase):
 
 
 # ---------------------------------------------------------------------------
+# Derived 5/5: the extra API-passages dataset (v1: Claude models).
+#
+# Bootstrap is trivial: ``ntl_extra_passages_claude.csv`` already ships the
+# official columns (``id``, ``prompt_id``, ``text``, ``model``), so we only
+# read it and let `expose()` validate the schema (exactly like the official
+# training set, but from the CSV rather than train.csv).
+# ---------------------------------------------------------------------------
+class NtlExtraApiPassagesDataset(DatasetBase):
+    """The extra API-passages (Claude) set, in the official schema.
+
+    Usage
+    -----
+        extra = NtlExtraApiPassagesDataset()
+        df = extra.expose()   # id | prompt_id | text | model
+    """
+
+    def __init__(self, *, path: str | Path | None = None) -> None:
+        """Bootstrap the extra API-passages dataset.
+
+        Parameters
+        ----------
+        path : str | Path | None
+            Optional explicit path to ``ntl_extra_passages_claude.csv``.
+            Defaults to ``data/ntl-extra-api-passages/ntl_extra_passages_claude.csv``.
+        """
+        self.path = (
+            Path(path)
+            if path is not None
+            else get_absolute_path("data/ntl-extra-api-passages/ntl_extra_passages_claude.csv")
+        )
+        super().__init__()
+
+    def _bootstrap(self) -> pandas.DataFrame:
+        if not self.path.exists():
+            raise FileNotFoundError(
+                f"Extra API-passage file not found: {self.path}. "
+                f"Expected the ntl-extra-api-passages dataset under data/."
+            )
+
+        # The CSV is already in the official schema -> direct read + column select.
+        result = pandas.read_csv(self.path)
+        return result[[*[c.value for c in OfficialTrainColumns]]]
+
+
+# ---------------------------------------------------------------------------
 # Convenience factory so callers can pick the dataset by name without
 # importing each class individually.
 # ---------------------------------------------------------------------------
@@ -491,6 +536,7 @@ def load_dataset(name: str, **kwargs) -> DatasetBase:
         "response_corpus": ResponseCorpusDataset,
         "open_pool": OpenPoolDataset,
         "gpt_proxy_passages": GptProxyPassagesDataset,
+        "ntl_extra_api_passages": NtlExtraApiPassagesDataset,
     }
     if name not in registry:
         choices = ", ".join(sorted(registry))
@@ -504,6 +550,7 @@ __all__ = [
     "ResponseCorpusDataset",
     "OpenPoolDataset",
     "GptProxyPassagesDataset",
+    "NtlExtraApiPassagesDataset",
     "OfficialTrainColumns",
     "load_dataset",
 ]

@@ -20,6 +20,9 @@ Downloaders for the datasets bootstrapped in
     * the **extra GPT proxy passages**
           -> ``data/ntl-gpt-proxy-passages/``   (consumed by ``GptProxyPassagesDataset``,
                                                  which reads ``ntl_gpt_proxy_passages.csv``)
+    * the **extra API passages**
+          -> ``data/ntl-extra-api-passages/``   (consumed by ``NtlExtraApiPassagesDataset``,
+                                                 which reads ``ntl_extra_passages_claude.csv``)
 
 This module fetches both from Kaggle by spawning the ``kaggle`` CLI **as a
 subprocess** (``subprocess.run([... , "kaggle", ...])``) and then decompressing
@@ -33,6 +36,7 @@ Kaggle subcommands wrapped here
     kaggle datasets download olegzholobov/name-that-llm-response-corpus
     kaggle datasets download crtproduction/name-that-llm-open-pool
     kaggle datasets download kaplinskiy/ntl-gpt-proxy-passages
+    kaggle datasets download seyitkaangunes/ntl-extra-api-passages
 
 Requirements
 ------------
@@ -113,6 +117,13 @@ GPT_PROXY_PASSAGES_DIR_NAME = "ntl-gpt-proxy-passages"
 GPT_PROXY_PASSAGES_KAGGLE_ARGS = ("datasets", "download", GPT_PROXY_PASSAGES_DATASET)
 GPT_PROXY_PASSAGES_EXPECTED_FILES = ("ntl_gpt_proxy_passages.csv",)
 
+#: Extra API-passage archives -> data/ntl-extra-api-passages/
+#: (NtlExtraApiPassagesDataset reads ntl_extra_passages_claude.csv).
+NTL_EXTRA_API_PASSAGES_DATASET = "seyitkaangunes/ntl-extra-api-passages"
+NTL_EXTRA_API_PASSAGES_DIR_NAME = "ntl-extra-api-passages"
+NTL_EXTRA_API_PASSAGES_KAGGLE_ARGS = ("datasets", "download", NTL_EXTRA_API_PASSAGES_DATASET)
+NTL_EXTRA_API_PASSAGES_EXPECTED_FILES = ("ntl_extra_passages_claude.csv",)
+
 
 def _data_dir() -> Path:
     """Repo-root ``data/`` directory (same resolution Datasets.py uses)."""
@@ -163,6 +174,17 @@ def gpt_proxy_passages_source(*, data_dir: Path | None = None) -> KaggleSource:
     )
 
 
+def ntl_extra_api_passages_source(*, data_dir: Path | None = None) -> KaggleSource:
+    """The extra API-passages download source."""
+    base = data_dir if data_dir is not None else _data_dir()
+    return KaggleSource(
+        name="ntl_extra_api_passages",
+        kaggle_args=NTL_EXTRA_API_PASSAGES_KAGGLE_ARGS,
+        target_dir=base / NTL_EXTRA_API_PASSAGES_DIR_NAME,
+        expected_files=NTL_EXTRA_API_PASSAGES_EXPECTED_FILES,
+    )
+
+
 def all_sources(*, data_dir: Path | None = None) -> tuple[KaggleSource, ...]:
     """All datasets bootstrapped by ``Datasets.py``, in stable order."""
     return (
@@ -170,6 +192,7 @@ def all_sources(*, data_dir: Path | None = None) -> tuple[KaggleSource, ...]:
         response_corpus_source(data_dir=data_dir),
         open_pool_source(data_dir=data_dir),
         gpt_proxy_passages_source(data_dir=data_dir),
+        ntl_extra_api_passages_source(data_dir=data_dir),
     )
 
 
@@ -350,6 +373,11 @@ def download_gpt_proxy_passages(*, data_dir: Path | None = None, **kwargs) -> Pa
     return download(gpt_proxy_passages_source(data_dir=data_dir), **kwargs)
 
 
+def download_ntl_extra_api_passages(*, data_dir: Path | None = None, **kwargs) -> Path:
+    """Download + decompress the extra API-passages dataset."""
+    return download(ntl_extra_api_passages_source(data_dir=data_dir), **kwargs)
+
+
 def download_all(*, data_dir: Path | None = None, **kwargs) -> dict[str, Path]:
     """Download every dataset ``Datasets.py`` bootstraps.
 
@@ -398,6 +426,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Download the kaplinskiy ntl-gpt-proxy-passages dataset.",
     )
     group.add_argument(
+        "--ntl-extra-api-passages",
+        action="store_true",
+        help="Download the seyitkaangunes ntl-extra-api-passages dataset.",
+    )
+    group.add_argument(
         "--all",
         action="store_true",
         default=True,
@@ -425,6 +458,8 @@ def main(argv: list[str] | None = None) -> int:
         download_open_pool(**kwargs)
     elif args.gpt_proxy_passages:
         download_gpt_proxy_passages(**kwargs)
+    elif args.ntl_extra_api_passages:
+        download_ntl_extra_api_passages(**kwargs)
     else:
         download_all(**kwargs)
     return 0
@@ -441,12 +476,14 @@ __all__ = [
     "response_corpus_source",
     "open_pool_source",
     "gpt_proxy_passages_source",
+    "ntl_extra_api_passages_source",
     "all_sources",
     "download",
     "download_official",
     "download_response_corpus",
     "download_open_pool",
     "download_gpt_proxy_passages",
+    "download_ntl_extra_api_passages",
     "download_all",
     "main",
 ]
