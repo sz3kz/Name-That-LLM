@@ -13,10 +13,7 @@ dataset is active. To switch the active dataset you edit exactly one line here
 the same official ``id | prompt_id | text | model`` schema).
 """
 
-from exploratory_data_analysis.Datasets import (
-    DatasetBase,
-    OfficialTrainingDataset,
-)
+from exploratory_data_analysis.Datasets import DatasetBase, ExtendedNameThatLlmDataset
 
 
 class TrainingConfigurations:
@@ -36,10 +33,11 @@ class Configurations:
     #   dataset = OpenPoolDataset()                                  # external open pool
     #   dataset = GptProxyPassagesDataset()                          # extra GPT proxy passages
     #   dataset = NtlExtraApiPassagesDataset()                       # extra API passages (Claude)
+    #   dataset = ExtendedNameThatLlmDataset()                       # extended Name-That-LLM
     #
     # Consume it in notebooks/code via configurations.dataset.expose().
     # ------------------------------------------------------------------
-    dataset: DatasetBase = OfficialTrainingDataset()
+    dataset: DatasetBase = ExtendedNameThatLlmDataset()
 
     # ------------------------------------------------------------------
     # Dataset-agnostic tuning knobs (none of these are dataset paths).

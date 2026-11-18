@@ -518,6 +518,56 @@ class NtlExtraApiPassagesDataset(DatasetBase):
 
 
 # ---------------------------------------------------------------------------
+# Derived 6/6: the extended Name-That-LLM dataset.
+#
+# Bootstrap: the extended dataset ships ``passages_clean.csv``, its
+# funnel-passing clean subset, which already carries the official columns
+# (``id``, ``prompt_id``, ``text``, ``model``) with stable per-row ids, so we
+# only read it and let `expose()` validate the schema. A few stray
+# refusal/empty rows in the raw ``passages.csv`` are dropped defensively (they
+# would otherwise trip the schema gate on missing values).
+# ---------------------------------------------------------------------------
+class ExtendedNameThatLlmDataset(DatasetBase):
+    """The extended Name-That-LLM dataset, in the official schema.
+
+    Usage
+    -----
+        extended = ExtendedNameThatLlmDataset()
+        df = extended.expose()   # id | prompt_id | text | model
+    """
+
+    def __init__(self, *, path: str | Path | None = None) -> None:
+        """Bootstrap the extended Name-That-LLM dataset.
+
+        Parameters
+        ----------
+        path : str | Path | None
+            Optional explicit path to the passages CSV (clean or full). Defaults
+            to the repo-root ``data/name-that-llm-extended/passages_clean.csv``.
+        """
+        self.path = (
+            Path(path)
+            if path is not None
+            else get_absolute_path("data/name-that-llm-extended/passages_clean.csv")
+        )
+        super().__init__()
+
+    def _bootstrap(self) -> pandas.DataFrame:
+        if not self.path.exists():
+            raise FileNotFoundError(
+                f"Extended Name-That-LLM file not found: {self.path}. "
+                f"Expected the extended-name-that-llm dataset under data/."
+            )
+
+        cols = [c.value for c in OfficialTrainColumns]
+        result = pandas.read_csv(self.path)
+        # The CSV is already in the official schema -> keep only those columns
+        # and defensively drop any stray row missing a core field.
+        result = result[cols].dropna(subset=cols).reset_index(drop=True)
+        return result
+
+
+# ---------------------------------------------------------------------------
 # Convenience factory so callers can pick the dataset by name without
 # importing each class individually.
 # ---------------------------------------------------------------------------
@@ -537,6 +587,7 @@ def load_dataset(name: str, **kwargs) -> DatasetBase:
         "open_pool": OpenPoolDataset,
         "gpt_proxy_passages": GptProxyPassagesDataset,
         "ntl_extra_api_passages": NtlExtraApiPassagesDataset,
+        "extended_name_that_llm": ExtendedNameThatLlmDataset,
     }
     if name not in registry:
         choices = ", ".join(sorted(registry))
@@ -551,6 +602,7 @@ __all__ = [
     "OpenPoolDataset",
     "GptProxyPassagesDataset",
     "NtlExtraApiPassagesDataset",
+    "ExtendedNameThatLlmDataset",
     "OfficialTrainColumns",
     "load_dataset",
 ]

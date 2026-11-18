@@ -22,7 +22,10 @@ Downloaders for the datasets bootstrapped in
                                                  which reads ``ntl_gpt_proxy_passages.csv``)
     * the **extra API passages**
           -> ``data/ntl-extra-api-passages/``   (consumed by ``NtlExtraApiPassagesDataset``,
-                                                 which reads ``ntl_extra_passages_claude.csv``)
+                                                which reads ``ntl_extra_passages_claude.csv``)
+    * the **extended Name-That-LLM dataset**
+          -> ``data/name-that-llm-extended/``   (consumed by ``ExtendedNameThatLlmDataset``,
+                                                 which reads ``passages_clean.csv``)
 
 This module fetches both from Kaggle by spawning the ``kaggle`` CLI **as a
 subprocess** (``subprocess.run([... , "kaggle", ...])``) and then decompressing
@@ -37,6 +40,7 @@ Kaggle subcommands wrapped here
     kaggle datasets download crtproduction/name-that-llm-open-pool
     kaggle datasets download kaplinskiy/ntl-gpt-proxy-passages
     kaggle datasets download seyitkaangunes/ntl-extra-api-passages
+    kaggle datasets download prvsiyan/prvsiyans-extended-name-that-llm-dataset
 
 Requirements
 ------------
@@ -124,6 +128,15 @@ NTL_EXTRA_API_PASSAGES_DIR_NAME = "ntl-extra-api-passages"
 NTL_EXTRA_API_PASSAGES_KAGGLE_ARGS = ("datasets", "download", NTL_EXTRA_API_PASSAGES_DATASET)
 NTL_EXTRA_API_PASSAGES_EXPECTED_FILES = ("ntl_extra_passages_claude.csv",)
 
+#: Extended Name-That-LLM archives -> data/name-that-llm-extended/
+#: (ExtendedNameThatLlmDataset reads passages_clean.csv, the dataset's
+#: funnel-passing clean subset, which already carries the official
+#: id | prompt_id | text | model schema).
+EXTENDED_NAME_THAT_LLM_DATASET = "prvsiyan/prvsiyans-extended-name-that-llm-dataset"
+EXTENDED_NAME_THAT_LLM_DIR_NAME = "name-that-llm-extended"
+EXTENDED_NAME_THAT_LLM_KAGGLE_ARGS = ("datasets", "download", EXTENDED_NAME_THAT_LLM_DATASET)
+EXTENDED_NAME_THAT_LLM_EXPECTED_FILES = ("passages_clean.csv",)
+
 
 def _data_dir() -> Path:
     """Repo-root ``data/`` directory (same resolution Datasets.py uses)."""
@@ -185,6 +198,17 @@ def ntl_extra_api_passages_source(*, data_dir: Path | None = None) -> KaggleSour
     )
 
 
+def extended_name_that_llm_source(*, data_dir: Path | None = None) -> KaggleSource:
+    """The extended Name-That-LLM download source."""
+    base = data_dir if data_dir is not None else _data_dir()
+    return KaggleSource(
+        name="extended_name_that_llm",
+        kaggle_args=EXTENDED_NAME_THAT_LLM_KAGGLE_ARGS,
+        target_dir=base / EXTENDED_NAME_THAT_LLM_DIR_NAME,
+        expected_files=EXTENDED_NAME_THAT_LLM_EXPECTED_FILES,
+    )
+
+
 def all_sources(*, data_dir: Path | None = None) -> tuple[KaggleSource, ...]:
     """All datasets bootstrapped by ``Datasets.py``, in stable order."""
     return (
@@ -193,6 +217,7 @@ def all_sources(*, data_dir: Path | None = None) -> tuple[KaggleSource, ...]:
         open_pool_source(data_dir=data_dir),
         gpt_proxy_passages_source(data_dir=data_dir),
         ntl_extra_api_passages_source(data_dir=data_dir),
+        extended_name_that_llm_source(data_dir=data_dir),
     )
 
 
@@ -378,6 +403,11 @@ def download_ntl_extra_api_passages(*, data_dir: Path | None = None, **kwargs) -
     return download(ntl_extra_api_passages_source(data_dir=data_dir), **kwargs)
 
 
+def download_extended_name_that_llm(*, data_dir: Path | None = None, **kwargs) -> Path:
+    """Download + decompress the extended Name-That-LLM dataset."""
+    return download(extended_name_that_llm_source(data_dir=data_dir), **kwargs)
+
+
 def download_all(*, data_dir: Path | None = None, **kwargs) -> dict[str, Path]:
     """Download every dataset ``Datasets.py`` bootstraps.
 
@@ -431,6 +461,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Download the seyitkaangunes ntl-extra-api-passages dataset.",
     )
     group.add_argument(
+        "--extended-name-that-llm",
+        action="store_true",
+        help="Download the prvsiyan extended-name-that-llm dataset.",
+    )
+    group.add_argument(
         "--all",
         action="store_true",
         default=True,
@@ -460,6 +495,8 @@ def main(argv: list[str] | None = None) -> int:
         download_gpt_proxy_passages(**kwargs)
     elif args.ntl_extra_api_passages:
         download_ntl_extra_api_passages(**kwargs)
+    elif args.extended_name_that_llm:
+        download_extended_name_that_llm(**kwargs)
     else:
         download_all(**kwargs)
     return 0
@@ -477,6 +514,7 @@ __all__ = [
     "open_pool_source",
     "gpt_proxy_passages_source",
     "ntl_extra_api_passages_source",
+    "extended_name_that_llm_source",
     "all_sources",
     "download",
     "download_official",
@@ -484,6 +522,7 @@ __all__ = [
     "download_open_pool",
     "download_gpt_proxy_passages",
     "download_ntl_extra_api_passages",
+    "download_extended_name_that_llm",
     "download_all",
     "main",
 ]
