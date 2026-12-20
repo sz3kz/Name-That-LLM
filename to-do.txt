@@ -1,3 +1,0 @@
-Zrób Roadmapę
-Ustal bardzo porządnie Exploratory Data Analysis
-Zmuś NN-ki aby zapierdalały

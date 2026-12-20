@@ -13,11 +13,7 @@ dataset is active. To switch the active dataset you edit exactly one line here
 the same official ``id | prompt_id | text | model`` schema).
 """
 
-from exploratory_data_analysis.Datasets import (
-    DatasetBase,
-    ExtendedNameThatLlmDataset,
-    NtlOwnPromptGenerationsDataset,
-)
+from exploratory_data_analysis.Datasets import DatasetBase, OfficialTrainingDataset
 
 
 class TrainingConfigurations:
@@ -42,7 +38,7 @@ class Configurations:
     #
     # Consume it in notebooks/code via configurations.dataset.expose().
     # ------------------------------------------------------------------
-    dataset: DatasetBase = NtlOwnPromptGenerationsDataset()
+    dataset: DatasetBase = OfficialTrainingDataset()
 
     # ------------------------------------------------------------------
     # Dataset-agnostic tuning knobs (none of these are dataset paths).
