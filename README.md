@@ -30,6 +30,11 @@ uv sync
 
 ## Usage
 
+Download supported datasets with:
+```sh
+uv run name-that-llm --all
+```
+
 Interface notebooks via VSCode with:
 * **jupyter** from *ms-toolsai*
 * **colab** from google
